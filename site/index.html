@@ -625,11 +625,10 @@ function openMedia(m){
     '<button class="close" aria-label="fechar">×</button>'+
     '<figure>'+mediaEl+'</figure>'+
     '<div class="body">'+
-      '<p class="eyebrow">'+(m.type==="video"?"vídeo":"registro")+' de campo</p>'+
-      '<h3>'+(m.title || m.id)+'</h3>'+
+      (m.type==="video" ? '<p class="eyebrow">vídeo</p>' : '')+
+      (m.title ? '<h3>'+m.title+'</h3>' : '')+
       (m.place ? '<p class="place">'+m.place+'</p>' : '')+
-      (m.text ? '<p class="story">'+m.text+'</p>'
-              : '<p class="story todo">história em breve…</p>')+
+      (m.text ? '<p class="story">'+m.text+'</p>' : '')+
       '<table>'+rows.map(function(r){
         return '<tr><td>'+r[0]+'</td><td>'+r[1]+'</td></tr>';}).join("")+'</table>'+
       '<nav><button data-nav="-1">‹ anterior</button>'+
@@ -752,8 +751,7 @@ function openGallery(g){
       ? '<video controls playsinline poster="gallery/'+g.id+'.jpeg" src="gallery/'+g.id+'.mp4"></video>'
       : '<img src="gallery/'+g.id+'.jpeg" alt="'+g.id+'">')+'</figure>'+
     '<div class="body">'+
-      '<p class="eyebrow">'+(g.type==="video"?"vídeo · álbum da expedição":"álbum da expedição")+'</p>'+
-      '<h3>'+g.id+'</h3>'+
+      (g.type==="video" ? '<p class="eyebrow">vídeo</p>' : '')+
       (g.desc ? '<p class="story">'+g.desc+'</p>' : '')+
       '<table>'+rows.map(function(r){
         return '<tr><td>'+r[0]+'</td><td>'+r[1]+'</td></tr>';}).join("")+'</table>'+
@@ -947,14 +945,11 @@ function openIlha(p, lngLat){
   panel.innerHTML =
     '<button class="close" aria-label="fechar">×</button>'+
     '<div class="body">'+
-      '<p class="eyebrow">'+(p.conf ? "vista em campo ✓" : "indício forte")+'</p>'+
       '<h3>ilha #'+p.iid+'</h3>'+
       '<table>'+rows.map(function(r){
         return '<tr><td>'+r[0]+'</td><td>'+r[1]+'</td></tr>';}).join("")+'</table>'+
       '<div class="pbar"><i style="width:'+Math.round(p.p*100)+'%"></i></div>'+
-      '<p class="pnote">força do indício no detector: '+p.p.toFixed(3)+
-      ' (ranking, não probabilidade)</p>'+
-      '<div class="actions"><button data-act="sat">ver no satélite</button></div>'+
+      '<p class="pnote">força do indício no detector: '+p.p.toFixed(3)+'</p>'+
     '</div>';
   panel.classList.add("on");
   wirePanel();
