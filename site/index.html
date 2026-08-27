@@ -7,10 +7,11 @@
 <meta name="description" content="Uma experiência geoespacial sobre as milhares de ilhas de pedra — domos de granito — do Vale do Jamari, Rondônia.">
 <meta property="og:title" content="Ilhas de Pedra do Vale do Jamari">
 <meta property="og:description" content="Pedras tão antigas quanto a crosta da Terra. Um mapa imersivo das milhares de ilhas de pedra ao redor de Ariquemes, Rondônia.">
-<meta property="og:image" content="https://www.ecotono.xyz/ilhasdepedra/media/IMG_8941.jpeg">
+<meta property="og:image" content="https://www.ecotono.xyz/ilhasdepedra/gallery/IMG_8941.jpeg">
 <meta property="og:type" content="website">
 <meta property="og:url" content="https://www.ecotono.xyz/ilhasdepedra/">
-<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🪨</text></svg>">
+<link rel="icon" type="image/png" href="favicon.png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
 <link rel="preconnect" href="https://cameratopo.pedalhidrografi.co">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Quicksand:wght@400;500;600;700&display=swap" rel="stylesheet">
@@ -35,9 +36,13 @@ a{color:var(--pink)}
 button{font-family:inherit}
 
 /* ---------- brand / chrome ---------- */
-#brand{position:absolute;top:max(12px,env(safe-area-inset-top));left:14px;z-index:30;
-  background:none;border:0;color:#fff;cursor:pointer;text-align:left;padding:6px 8px;
+#brandwrap{position:absolute;top:max(12px,env(safe-area-inset-top));left:14px;z-index:30}
+#brand{background:none;border:0;color:#fff;cursor:pointer;text-align:left;padding:6px 8px;
   font-family:var(--display);text-shadow:0 1px 10px rgba(0,0,0,.7)}
+#brand-zine{display:block;background:none;border:0;cursor:pointer;padding:0 8px;margin-top:1px;
+  font:600 10.5px var(--display);letter-spacing:.05em;color:#fff;text-decoration:underline;
+  text-underline-offset:2px;text-shadow:0 1px 10px rgba(0,0,0,.7)}
+#brand-zine:hover{color:var(--pink)}
 #brand b{display:block;font-size:17px;font-weight:700;letter-spacing:.02em;line-height:1.1}
 #brand span{font-size:12px;font-weight:600;color:rgba(255,255,255,.85)}
 #brand em{display:block;margin-top:3px;font-style:normal;font-size:10.5px;
@@ -51,7 +56,8 @@ button{font-family:inherit}
   padding:7px 14px;border-radius:99px;cursor:pointer;letter-spacing:.03em}
 #basemaps button[aria-pressed="true"]{background:#fff;color:#14101a}
 #basemaps .sep{width:1px;align-self:stretch;margin:4px 2px;background:var(--line)}
-#albumtoggle[aria-pressed="true"]{background:var(--pink)!important;color:#fff!important}
+#albumtoggle[aria-pressed="true"],
+#mediatoggle[aria-pressed="true"]{background:var(--pink)!important;color:#fff!important}
 
 /* gallery markers reuse the .mk look (root positioned by maplibre; styling on .face) */
 
@@ -215,16 +221,20 @@ body.intro-open .mk{visibility:hidden;pointer-events:none}
 <div id="map"></div>
 <div id="hoverchip"></div>
 
+<div id="brandwrap">
 <button id="brand" title="sobre o projeto">
   <b>ilhas de pedra</b><span>do vale do jamari</span>
   <em id="brand-count"></em>
 </button>
+<button id="brand-zine" title="folhear o zine">ver zine</button>
+</div>
 
 <div id="basemaps" role="group" aria-label="mapa base">
   <button data-b="relevo" aria-pressed="true">relevo</button>
   <button data-b="sat" aria-pressed="false">satélite</button>
   <i class="sep" aria-hidden="true"></i>
-  <button id="albumtoggle" aria-pressed="false" title="fotos da expedição pelo estado">álbum</button>
+  <button id="mediatoggle" aria-pressed="true" title="fotos do zine no mapa">ver imagens</button>
+  <button id="albumtoggle" aria-pressed="false" title="fotos da expedição pelo estado">+ imagens</button>
 </div>
 
 <div id="camctl" role="group" aria-label="controles da câmera">
@@ -412,13 +422,16 @@ var map = new maplibregl.Map({
           "circle-stroke-width":["interpolate",["linear"],["zoom"],
             6,["case",
               ["boolean",["feature-state","sel"],false],2.2,
-              ["boolean",["feature-state","hover"],false],1.8, 0.45],
+              ["boolean",["feature-state","hover"],false],1.8,
+              ["boolean",["feature-state","seen"],false],0.6, 0],
             10.5,["case",
               ["boolean",["feature-state","sel"],false],2.2,
-              ["boolean",["feature-state","hover"],false],1.8, 1.0],
+              ["boolean",["feature-state","hover"],false],1.8,
+              ["boolean",["feature-state","seen"],false],1.0, 0],
             12,["case",
               ["boolean",["feature-state","sel"],false],2.2,
-              ["boolean",["feature-state","hover"],false],1.8, 1.4]],
+              ["boolean",["feature-state","hover"],false],1.8,
+              ["boolean",["feature-state","seen"],false],1.4, 0]],
           "circle-stroke-opacity":["case",
             ["boolean",["feature-state","sel"],false],1,
             ["boolean",["feature-state","hover"],false],0.95,0.8]}},
@@ -515,13 +528,16 @@ function sector(lon,lat,heading,hfov,r){
   pts.push([lon,lat]);
   return pts;
 }
+/* Cone length = distance where the photo resolves a fixed detail size,
+   so r ∝ 1/hfov. Anchor: the 3.7° Coolpix telephoto reaches 3 km. */
+function coneScale(hfov){ return (3.7*3000/hfov)/620; }
 function coneFeats(lon,lat,heading,hfov,id){
-  var out = [];
+  var out = [], k = coneScale(hfov);
   [[620,0.09,1],[400,0.13,0],[205,0.20,0]].forEach(function(t){
     out.push({type:"Feature",
       properties:{o:t[1], edge:t[2], mid:id},
       geometry:{type:"Polygon",
-        coordinates:[sector(lon,lat,heading,hfov,t[0])]}});
+        coordinates:[sector(lon,lat,heading,hfov,t[0]*k)]}});
   });
   return out;
 }
@@ -543,13 +559,14 @@ function buildConeSet(items){
 function refreshCones(){
   var src = map.getSource("cones");
   if(!src){ map.once("load", refreshCones); return; }
-  var feats = buildConeSet(media);
+  var feats = mediaOn ? buildConeSet(media) : [];
   if(albumOn) feats = feats.concat(buildConeSet(gallery));
   src.setData({type:"FeatureCollection",features:feats});
 }
 
 /* ---------------- state ---------------- */
 var media = [], markers = {}, selMedia = null, selIlha = null, hoverIlha = null;
+var mediaOn = true;
 var panel = document.getElementById("panel");
 var hoverchip = document.getElementById("hoverchip");
 
@@ -576,6 +593,7 @@ fetch("data/media.json").then(function(r){return r.json()}).then(function(items)
       .setLngLat([m.lon,m.lat]).addTo(map);
   });
   declutter();
+  computeSeen();
 
   var h = location.hash.match(/^#m\/(.+)$/);
   if(h){
@@ -665,6 +683,7 @@ function loadGallery(){
       var face = document.createElement("div");
       face.className = "face";
       face.style.backgroundImage = "url('gallery/t/"+g.id+".jpeg')";
+      if(g.type==="video") face.innerHTML = '<span class="play">▶</span>';
       el.appendChild(face);
       el.addEventListener("click", function(e){ e.stopPropagation(); openGallery(g); });
       gEls[g.id] = el;
@@ -682,6 +701,7 @@ function setAlbum(on, fit){
       gMarkers.forEach(function(m){ m.addTo(map); });
       refreshCones();
       declutter();
+      computeSeen();
       if(fit !== false){
         var b = new maplibregl.LngLatBounds();
         gallery.forEach(function(g){ if(g.lat != null) b.extend([g.lon,g.lat]); });
@@ -692,10 +712,24 @@ function setAlbum(on, fit){
     if(gMarkers) gMarkers.forEach(function(m){ m.remove(); });
     refreshCones();
     declutter();
+    computeSeen();
     if(selG) closePanel();
   }
 }
 document.getElementById("albumtoggle").onclick = function(){ setAlbum(!albumOn); };
+
+function setMedia(on){
+  mediaOn = on;
+  document.getElementById("mediatoggle").setAttribute("aria-pressed", on);
+  Object.keys(markers).forEach(function(k){
+    if(on) markers[k].addTo(map); else markers[k].remove();
+  });
+  refreshCones();
+  declutter();
+  computeSeen();
+  if(!on && selMedia) closePanel();
+}
+document.getElementById("mediatoggle").onclick = function(){ setMedia(!mediaOn); };
 
 function openGallery(g){
   if(selMedia && markers[selMedia.id]) markers[selMedia.id].getElement().classList.remove("sel");
@@ -714,9 +748,11 @@ function openGallery(g){
 
   panel.innerHTML =
     '<button class="close" aria-label="fechar">×</button>'+
-    '<figure><img src="gallery/'+g.id+'.jpeg" alt="'+g.id+'"></figure>'+
+    '<figure>'+(g.type==="video"
+      ? '<video controls playsinline poster="gallery/'+g.id+'.jpeg" src="gallery/'+g.id+'.mp4"></video>'
+      : '<img src="gallery/'+g.id+'.jpeg" alt="'+g.id+'">')+'</figure>'+
     '<div class="body">'+
-      '<p class="eyebrow">álbum da expedição</p>'+
+      '<p class="eyebrow">'+(g.type==="video"?"vídeo · álbum da expedição":"álbum da expedição")+'</p>'+
       '<h3>'+g.id+'</h3>'+
       (g.desc ? '<p class="story">'+g.desc+'</p>' : '')+
       '<table>'+rows.map(function(r){
@@ -756,10 +792,65 @@ function updateMkSize(){
 map.on("zoom", updateMkSize);
 updateMkSize();
 
+/* ---------------- ilhas vistas pelas fotos (define o aro branco) ---------------- */
+function distM(lat1,lon1,lat2,lon2){
+  var R=6371000, r=Math.PI/180;
+  var dLat=(lat2-lat1)*r, dLon=(lon2-lon1)*r;
+  var a=Math.sin(dLat/2)*Math.sin(dLat/2) +
+        Math.cos(lat1*r)*Math.cos(lat2*r)*Math.sin(dLon/2)*Math.sin(dLon/2);
+  return R*2*Math.atan2(Math.sqrt(a),Math.sqrt(1-a));
+}
+function bearingDeg(lat1,lon1,lat2,lon2){
+  var r=Math.PI/180, d=180/Math.PI;
+  var y=Math.sin((lon2-lon1)*r)*Math.cos(lat2*r);
+  var x=Math.cos(lat1*r)*Math.sin(lat2*r)-Math.sin(lat1*r)*Math.cos(lat2*r)*Math.cos((lon2-lon1)*r);
+  return (Math.atan2(y,x)*d+360)%360;
+}
+function angDiff(a,b){ var d=Math.abs(a-b)%360; return d>180 ? 360-d : d; }
+/* distância de visada ∝ 1/fov, calibrada em 1 km para 72° (iPhone 13 wide) */
+function sightRangeM(hfov){ return 72000 / hfov; }
+
+var ilhasList = [], ilhasReady = false, seenIds = {};
+fetch("data/ilhas.geojson").then(function(r){return r.json()}).then(function(fc){
+  ilhasList = fc.features.filter(function(f){ return f.geometry; }).map(function(f){
+    return {iid:f.properties.iid, lon:f.geometry.coordinates[0], lat:f.geometry.coordinates[1]};
+  });
+  ilhasReady = true;
+  computeSeen();
+}).catch(function(e){ console.warn("ilhas seen-calc", e); });
+
+function computeSeen(){
+  if(!ilhasReady) return;
+  var shots = [];
+  if(mediaOn) media.forEach(function(m){
+    if(m.heading != null) shots.push({lat:m.lat,lon:m.lon,heading:m.heading,hfov:m.hfov||58});
+  });
+  if(albumOn) gallery.forEach(function(g){
+    if(g.dir != null && g.lat != null) shots.push({lat:g.lat,lon:g.lon,heading:g.dir,hfov:g.hfov||58});
+  });
+  var next = {};
+  shots.forEach(function(s){
+    var range = sightRangeM(s.hfov), half = s.hfov/2;
+    var dLat = range/111320, dLon = range/(111320*Math.cos(s.lat*Math.PI/180)+1e-6);
+    for(var i=0;i<ilhasList.length;i++){
+      var f = ilhasList[i];
+      if(Math.abs(f.lat-s.lat) > dLat || Math.abs(f.lon-s.lon) > dLon) continue;
+      if(distM(s.lat,s.lon,f.lat,f.lon) > range) continue;
+      if(angDiff(bearingDeg(s.lat,s.lon,f.lat,f.lon), s.heading) > half) continue;
+      next[f.iid] = true;
+    }
+  });
+  for(var id in seenIds) if(!next[id])
+    map.setFeatureState({source:"ilhas", id:+id}, {seen:false});
+  for(var id2 in next) if(!seenIds[id2])
+    map.setFeatureState({source:"ilhas", id:+id2}, {seen:true});
+  seenIds = next;
+}
+
 /* ---------------- declutter: espalha marcadores sobrepostos ---------------- */
 function declutter(){
   var refs = [];
-  Object.keys(markers).forEach(function(k){ refs.push({id:k, marker:markers[k]}); });
+  if(mediaOn) Object.keys(markers).forEach(function(k){ refs.push({id:k, marker:markers[k]}); });
   if(albumOn) Object.keys(gMarkersById).forEach(function(id){
     refs.push({id:id, marker:gMarkersById[id]});
   });
@@ -1017,6 +1108,7 @@ function zvHide(){
   history.replaceState(null,"", location.pathname + location.search);
 }
 document.getElementById("zine-open").onclick = zvShow;
+document.getElementById("brand-zine").onclick = zvShow;
 document.getElementById("zv-close").onclick = zvHide;
 document.getElementById("zv-prev").onclick = function(){ zvGo(-1); };
 document.getElementById("zv-next").onclick = function(){ zvGo(1); };

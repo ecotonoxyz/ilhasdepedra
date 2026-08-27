@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Build site/gallery + site/data/gallery.json from images/ai-curated/.
+"""Build site/gallery + site/data/gallery.json from images/extra/.
 
 The curated originals carry their ~30-word description embedded in
 XMP-dc:Description / IPTC Caption (see README). This script:
@@ -26,7 +26,7 @@ def hfov_deg(focal35, width, height):
     return round(2 * math.degrees(math.atan(half / focal35)), 1)
 
 ROOT = Path(__file__).resolve().parent.parent
-SRC = ROOT / "images" / "ai-curated"
+SRC = ROOT / "images" / "extra"
 OUT = ROOT / "site" / "gallery"
 THUMB = OUT / "t"
 DATA = ROOT / "site" / "data"
@@ -36,10 +36,11 @@ BORROW_WINDOW_S = 45 * 60
 def main():
     OUT.mkdir(parents=True, exist_ok=True)
     THUMB.mkdir(parents=True, exist_ok=True)
-    files = sorted(SRC.glob("*.jpeg"))
+    exts = {".jpeg", ".jpg", ".mov", ".mp4"}
+    files = sorted(p for p in SRC.iterdir() if p.suffix.lower() in exts)
     meta = json.loads(subprocess.run(
         ["exiftool", "-json", "-n", "-GPSLatitude", "-GPSLongitude",
-         "-GPSImgDirection", "-DateTimeOriginal", "-Model",
+         "-GPSImgDirection", "-DateTimeOriginal", "-CreateDate", "-Model",
          "-FocalLength35efl", "-ImageWidth", "-ImageHeight",
          "-XMP-dc:Description", "-IPTC:Caption-Abstract",
          *[str(f) for f in files]],
@@ -48,7 +49,7 @@ def main():
     items = []
     for m in meta:
         p = Path(m["SourceFile"])
-        dt = m.get("DateTimeOriginal")
+        dt = m.get("DateTimeOriginal") or m.get("CreateDate")
         ts = None
         if dt:
             try:
@@ -61,6 +62,8 @@ def main():
             "dir": m.get("GPSImgDirection"),
             "hfov": hfov_deg(m.get("FocalLength35efl"),
                              m.get("ImageWidth", 0), m.get("ImageHeight", 0)),
+            "type": "video" if p.suffix.lower() in (".mov", ".mp4")
+                    else "photo",
             "dt": dt, "_ts": ts, "approx": False,
             "camera": m.get("Model"),
             "desc": m.get("Description") or m.get("Caption-Abstract") or "",
@@ -78,6 +81,25 @@ def main():
             borrowed += 1
 
     for i in items:
+        if i["type"] == "video":
+            vid = OUT / f"{i['id']}.mp4"
+            poster = OUT / f"{i['id']}.jpeg"
+            if not vid.exists():
+                subprocess.run(
+                    ["ffmpeg", "-y", "-loglevel", "error", "-i", i["_src"],
+                     "-c:v", "libx264", "-crf", "25", "-preset", "medium",
+                     "-pix_fmt", "yuv420p", "-movflags", "+faststart",
+                     "-c:a", "aac", "-b:a", "96k", vid], check=True)
+            if not poster.exists():
+                subprocess.run(
+                    ["ffmpeg", "-y", "-loglevel", "error", "-i", vid,
+                     "-ss", "1", "-frames:v", "1", "-q:v", "4", poster],
+                    check=True)
+            im = Image.open(poster)
+            i["w"], i["h"] = im.width, im.height
+            ImageOps.fit(im, (256, 256)).save(
+                THUMB / f"{i['id']}.jpeg", quality=75, optimize=True)
+            continue
         im = ImageOps.exif_transpose(Image.open(i["_src"]))
         web = im.copy()
         web.thumbnail((1600, 1600))
@@ -98,7 +120,7 @@ def main():
         json.dumps(items, ensure_ascii=False, indent=1))
     placed = sum(1 for i in items if i["lat"] is not None)
     nodesc = [i["id"] for i in items if not i["desc"]]
-    size = sum(f.stat().st_size for f in OUT.rglob("*.jpeg")) / 1e6
+    size = sum(f.stat().st_size for f in OUT.rglob("*.*")) / 1e6
     print(f"{len(items)} items, {placed} placed ({borrowed} borrowed), "
           f"{size:.1f} MB; missing desc: {nodesc or 'none'}")
 

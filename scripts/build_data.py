@@ -144,7 +144,8 @@ def hfov_deg(focal35, width, height):
 def build_media():
     MEDIA.mkdir(parents=True, exist_ok=True)
     exts = {".jpeg", ".jpg", ".png", ".mov", ".mp4"}
-    files = sorted(p for p in IMAGES.iterdir() if p.suffix.lower() in exts)
+    files = sorted(p for p in (IMAGES / "zine").iterdir()
+                   if p.suffix.lower() in exts)
     if not files:
         print("  no media files found"); return
 

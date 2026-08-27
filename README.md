@@ -10,7 +10,7 @@ their geology, and geolocated field photos/videos. Hosted at
 ```
 site/            the deployable static page (index.html + data/ + media/ + terrain/)
 scripts/         build_data.py (site/data + site/media) · build_terrain.py (3D tiles)
-images/          original field photos/videos (EXIF GPS is the source of truth)
+images/zine/     the booklet's photos, named by page (EXIF GPS is the source of truth)
 assets/          the printed booklet (PDF)
 qgis-proj/       geodata + detection work (see its ilha-pedra-detection.md)
 ```
@@ -38,7 +38,7 @@ qgis-proj/       geodata + detection work (see its ilha-pedra-detection.md)
 
 ## Updating content
 
-1. Drop new photos/videos into `images/` (keep GPS EXIF — beware exports
+1. Drop new photos/videos into `images/zine/` (keep GPS EXIF — beware exports
    that strip it).
 2. `python3 scripts/build_data.py` (needs GDAL CLI, exiftool, ffmpeg —
    pass step names to run a subset, e.g. `... build_data.py media`).
@@ -50,7 +50,7 @@ Approximate label coordinates (municipality seats, serras) live in
 
 ### Álbum da expedição (site "álbum" toggle)
 
-`images/ai-curated/` holds the ~100 photos curated from the `raw-assets/`
+`images/extra/` holds the photos and videos curated from the `raw-assets/`
 album dump (raw-assets stays untracked). Each curated file carries an
 AI-written ~30-word pt-BR description embedded in its own metadata
 (XMP-dc:Description + IPTC Caption + EXIF ImageDescription) — edit it there;
@@ -83,4 +83,4 @@ Content is live on the next request (the bucket is mounted at /data).
 `site/` over the bucket and would delete `site/ilhasdepedra` — re-run the
 rsync above after any `--mirror` push.
 
-Share links: `…/ilhasdepedra/#m/IMG_8941` opens straight onto that photo.
+Share links: `…/ilhasdepedra/#m/page4-5` opens straight onto that photo.
