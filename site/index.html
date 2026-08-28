@@ -486,9 +486,7 @@ var map = new maplibregl.Map({
     ]
   }
 });
-const attribControl = new maplibregl.AttributionControl({compact:true});
-map.addControl(attribControl, "bottom-right");
-attribControl._container.removeAttribute("open");
+/* atribuição das fontes fica no painel "sobre"; sem controle no mapa */
 map.touchPitch.enable();
 /* Firefox/macOS fires contextmenu on ctrl+mousedown, killing ctrl+drag
    rotation before it starts; suppress the menu over the map */
