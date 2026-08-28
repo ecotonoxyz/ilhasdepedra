@@ -486,7 +486,9 @@ var map = new maplibregl.Map({
     ]
   }
 });
-map.addControl(new maplibregl.AttributionControl({compact:true}), "bottom-right");
+const attribControl = new maplibregl.AttributionControl({compact:true});
+map.addControl(attribControl, "bottom-right");
+attribControl._container.removeAttribute("open");
 map.touchPitch.enable();
 /* Firefox/macOS fires contextmenu on ctrl+mousedown, killing ctrl+drag
    rotation before it starts; suppress the menu over the map */
