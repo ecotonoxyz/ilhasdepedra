@@ -5,7 +5,7 @@ Re-run whenever photos are added or geodata changes:
 
     python3 scripts/build_data.py
 
-Needs: GDAL CLI tools (ogr2ogr), exiftool, ffmpeg.
+Needs: GDAL CLI tools (ogr2ogr), exiftool, ffmpeg, Pillow.
 """
 import json
 import math
@@ -13,6 +13,8 @@ import shutil
 import subprocess
 import sys
 from pathlib import Path
+
+from PIL import Image, ImageOps
 
 ROOT = Path(__file__).resolve().parent.parent
 QGIS = ROOT / "qgis-proj"
@@ -23,6 +25,11 @@ MEDIA = SITE / "media"
 
 # Display window: Jamari + Jaru basins with breathing room.
 BBOX = (-64.6, -11.4, -61.9, -8.4)  # lonmin latmin lonmax latmax
+
+UPLOAD_MAX = 2400        # long side for images uploaded through the page (up-<sha1>);
+                         # zine pages are copied verbatim. ilhas_media.py matches this.
+# set by --allow-drop: let a rebuild remove media.json entries whose source is gone
+ALLOW_DROP = False
 
 
 def run(cmd, **kw):
@@ -162,13 +169,27 @@ def build_media():
     if mj.exists():
         old = {m["id"]: m for m in json.loads(mj.read_text())}
 
+    # Images deleted through the page (POST /api/ilhas/delete). Their originals may still
+    # be in images/zine, so without this a rebuild would put them straight back. Delete
+    # the entry from removed.json to un-delete one.
+    rm = DATA / "removed.json"
+    removed = set(json.loads(rm.read_text())) if rm.exists() else set()
+
     items = []
     for meta in raw:
         src = Path(meta["SourceFile"])
-        lat, lon = meta.get("GPSLatitude"), meta.get("GPSLongitude")
-        if lat is None or lon is None:
-            print(f"  !! {src.name}: no GPS, skipped"); continue
         stem, is_video = src.stem, src.suffix.lower() in (".mov", ".mp4")
+        if stem in removed:
+            print(f"  -- {src.name}: apagada pela página, ignorada"); continue
+        prev = old.get(stem, {})
+        # Fields changed through the page are listed in the entry's "edited" array and
+        # win over the file: the point of editing a position is that EXIF was wrong.
+        edited = set(prev.get("edited") or [])
+        lat, lon = meta.get("GPSLatitude"), meta.get("GPSLongitude")
+        if ("lat" in edited and "lon" in edited) or lat is None or lon is None:
+            lat, lon = prev.get("lat", lat), prev.get("lon", lon)
+        if lat is None or lon is None:
+            print(f"  !! {src.name}: no GPS and no saved position, skipped"); continue
 
         if is_video:
             out = MEDIA / f"{stem}.mp4"
@@ -182,15 +203,28 @@ def build_media():
                      "-ss", "1", "-frames:v", "1", "-q:v", "4", poster])
             fname = out.name
         else:
+            # Zine pages are copied verbatim — they are the artwork. Images uploaded
+            # through the page (up-<sha1>) are capped on the long side instead: the map
+            # uses the file itself as a marker background, so a full-resolution phone
+            # photo would be downloaded just to draw a circle. ilhas_media.py applies
+            # the same cap, so the two agree.
             out = MEDIA / src.name
             if not out.exists():
-                shutil.copy2(src, out)
+                if stem.startswith("up-"):
+                    im = ImageOps.exif_transpose(Image.open(src)).convert("RGB")
+                    im.thumbnail((UPLOAD_MAX, UPLOAD_MAX))
+                    im.save(out, quality=88, optimize=True)
+                else:
+                    shutil.copy2(src, out)
             fname = out.name
 
-        prev = old.get(stem, {})
         w, h = meta.get("ImageWidth", 0), meta.get("ImageHeight", 0)
         alt = meta.get("GPSAltitude")
         heading = meta.get("GPSImgDirection")
+        if "heading" in edited:          # includes a deliberate null, which removes the cone
+            heading = prev.get("heading")
+        elif heading is None:
+            heading = prev.get("heading")
         items.append({
             "id": stem,
             "file": fname,
@@ -199,8 +233,9 @@ def build_media():
             "lat": round(lat, 6), "lon": round(lon, 6),
             "alt": round(alt, 1) if alt else None,
             "heading": round(heading, 1) if heading is not None else None,
-            "hfov": None if is_video else hfov_deg(
-                meta.get("FocalLength35efl"), w, h),
+            "hfov": None if is_video else (
+                prev.get("hfov") if "hfov" in edited
+                else hfov_deg(meta.get("FocalLength35efl"), w, h)),
             "datetime": meta.get("DateTimeOriginal") or meta.get("CreateDate"),
             "camera": meta.get("Model"),
             # editorial fields — fill by hand, preserved across rebuilds
@@ -208,6 +243,22 @@ def build_media():
             "title": prev.get("title", ""),
             "text": prev.get("text", ""),
         })
+        if edited:
+            items[-1]["edited"] = sorted(edited)
+
+    # Images uploaded through the page are git-ignored (the bucket is their archive), so
+    # a rebuild run before pulling them would delete published ones. Refuse instead.
+    seen = {m["id"] for m in items}
+    lost = sorted(i for i in old if i not in seen and i not in removed)
+    if lost and not ALLOW_DROP:
+        raise SystemExit(
+            f"  !! {len(lost)} entries in media.json have no source in {IMAGES/'zine'}:\n"
+            + "\n".join(f"       {i}" for i in lost)
+            + "\n     Rebuilding would drop them from the site."
+            "\n     If they came from the page:      scripts/pull_uploads.sh"
+            "\n     If you removed them on purpose:  python3 scripts/build_data.py media --allow-drop")
+    if lost:
+        print(f"    dropping {len(lost)} entries with no source (--allow-drop): " + ", ".join(lost))
 
     mj.write_text(json.dumps(items, ensure_ascii=False, indent=1))
     print(f"    -> media.json: {len(items)} items")
@@ -220,7 +271,9 @@ if __name__ == "__main__":
         "rivers": build_rivers_named, "roads": build_roads,
         "basins": build_basins, "places": build_places, "media": build_media,
     }
-    only = sys.argv[1:]
+    args = sys.argv[1:]
+    ALLOW_DROP = "--allow-drop" in args
+    only = [a for a in args if not a.startswith("-")]
     for name, fn in steps.items():
         if only and name not in only:
             continue

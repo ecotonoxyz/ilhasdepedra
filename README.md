@@ -75,8 +75,16 @@ Production is the `www.ecotono.xyz` Cloud Run server, which serves the
 `ecotono-data` GCS bucket's `site/` directory as web root. Deploy is just:
 
 ```
+scripts/pull_uploads.sh          # primeiro: recolhe o que foi enviado pela página
 gcloud storage rsync --recursive site gs://ecotono-data/site/ilhasdepedra
 ```
+
+O rsync sobrescreve o `data/media.json` do bucket com o local, então pular o pull
+apagaria do ar as imagens enviadas desde o último deploy. O botão **enviar** na
+barra de mapas manda a imagem original para `POST /api/ilhas/upload`, que guarda uma
+cópia limitada a 2400 px (as páginas do zine seguem intactas) e devolve o marcador na
+hora; com a senha dada, o cartão ganha **editar** e **apagar**. Os originais enviados
+ficam só no bucket — `images/zine/up-*` é ignorado pelo git.
 
 Content is live on the next request (the bucket is mounted at /data).
 **Caveat:** `gcs-push.sh --mirror` in the www.ecotono.xyz repo mirrors *its*

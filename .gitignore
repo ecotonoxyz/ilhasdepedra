@@ -9,3 +9,7 @@ qgis-proj/*.gpkg-shm
 qgis-proj/viewer/server.log
 .vscode/
 raw-assets/
+
+# imagens enviadas pela página — o bucket (gs://ecotono-data/raw/ilhasdepedra) é o
+# arquivo delas, e são fotos em resolução plena com GPS no EXIF
+images/zine/up-*
