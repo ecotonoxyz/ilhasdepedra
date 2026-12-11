@@ -1,0 +1,59 @@
+# Deploys site/ to gs://ecotono-data/site/ilhasdepedra, the folder www.ecotono.xyz/ilhasdepedra
+# is served from: on every push to main that changes site/, and on demand (Actions → deploy →
+# Run workflow), e.g. after a gcs-push.sh --mirror from the www.ecotono.xyz repo wiped the folder.
+#
+# No key is stored anywhere. GitHub vouches for the run, and Google Cloud accepts that from this
+# repository's main branch only, as a service account that can write that folder of the bucket
+# (Workload Identity Federation, set up once by scripts/setup_github_deploy.sh).
+name: deploy
+
+on:
+  push:
+    branches: [main]
+    paths: ['site/**']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  id-token: write   # the token GitHub vouches for the run with
+
+concurrency:
+  group: deploy
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      DEST: gs://ecotono-data/site/ilhasdepedra
+      # never split big files into parts: those are staged outside DEST, where it can't write
+      CLOUDSDK_STORAGE_PARALLEL_COMPOSITE_UPLOAD_ENABLED: 'false'
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+
+      - uses: google-github-actions/auth@v3
+        with:
+          # both printed by scripts/setup_github_deploy.sh
+          workload_identity_provider: projects/PROJECT_NUMBER/locations/global/workloadIdentityPools/github-ilhasdepedra/providers/github
+          service_account: ilhasdepedra-deploy@PROJECT_ID.iam.gserviceaccount.com
+
+      - uses: google-github-actions/setup-gcloud@v3
+
+      - name: Copy site/ to the bucket
+        run: |
+          # The page's "enviar" button keeps data/media.json (and data/removed.json) up to
+          # date in the bucket, so the copies in git may be behind: the bucket's are left
+          # alone, and these are sent only where the bucket has none.
+          held="$RUNNER_TEMP/held"
+          mkdir -p "$held"
+          for f in media.json removed.json; do
+            if [ -e "site/data/$f" ]; then mv "site/data/$f" "$held/"; fi
+          done
+          # By checksum, since a fresh checkout dates every file today. Nothing in the
+          # bucket is deleted.
+          gcloud storage rsync --recursive --checksums-only site "$DEST"
+          gcloud storage cp --no-clobber "$held"/* "$DEST/data/"

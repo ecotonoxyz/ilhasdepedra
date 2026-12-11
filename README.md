@@ -72,7 +72,19 @@ python3 -m http.server 8811 -d site    # → http://localhost:8811
 ```
 
 Production is the `www.ecotono.xyz` Cloud Run server, which serves the
-`ecotono-data` GCS bucket's `site/` directory as web root. Deploy is just:
+`ecotono-data` GCS bucket's `site/` directory as web root.
+
+**Deploy = push to `main`.** A push to `main` that changes `site/` runs
+`.github/workflows/deploy.yml`, which syncs `site/` to
+`gs://ecotono-data/site/ilhasdepedra` (by checksum; it deletes nothing). To run it
+by hand: Actions → deploy → Run workflow. It holds no key: Google Cloud trusts runs
+of this repo's `main` only (Workload Identity Federation), as a service account that
+can write only `site/ilhasdepedra` in the bucket. That was set up once, in Cloud
+Shell, by `scripts/setup_github_deploy.sh` (safe to re-run). The workflow never
+overwrites the bucket's `data/media.json`, which the page edits (see below): it only
+puts the repo's copy there when the bucket has none.
+
+To deploy `data/media.json` itself, from a machine signed in to gcloud:
 
 ```
 scripts/pull_uploads.sh          # primeiro: recolhe o que foi enviado pela página
@@ -88,7 +100,7 @@ ficam só no bucket — `images/zine/up-*` é ignorado pelo git.
 
 Content is live on the next request (the bucket is mounted at /data).
 **Caveat:** `gcs-push.sh --mirror` in the www.ecotono.xyz repo mirrors *its*
-`site/` over the bucket and would delete `site/ilhasdepedra` — re-run the
-rsync above after any `--mirror` push.
+`site/` over the bucket and would delete `site/ilhasdepedra` — run the deploy
+workflow (Actions → deploy → Run workflow) after any `--mirror` push.
 
 Share links: `…/ilhasdepedra/#m/page4-5` opens straight onto that photo.
