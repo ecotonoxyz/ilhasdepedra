@@ -1,5 +1,5 @@
 # Deploys site/ to gs://ecotono-data/site/ilhasdepedra, the folder www.ecotono.xyz/ilhasdepedra
-# is served from: on every push to main that changes site/, and on demand (Actions → deploy →
+# is served from: on every push to main that changes site/ (or this file), and on demand (Actions → deploy →
 # Run workflow), e.g. after a gcs-push.sh --mirror from the www.ecotono.xyz repo wiped the folder.
 #
 # No key is stored anywhere. GitHub vouches for the run, and Google Cloud accepts that from this
@@ -11,7 +11,7 @@ name: deploy
 on:
   push:
     branches: [main]
-    paths: ['site/**']
+    paths: ['site/**', '.github/workflows/deploy.yml']   # a change here redeploys too
   workflow_dispatch:
 
 permissions:
@@ -39,8 +39,8 @@ jobs:
       - uses: google-github-actions/auth@v3
         with:
           # both printed by scripts/setup_github_deploy.sh
-          workload_identity_provider: projects/PROJECT_NUMBER/locations/global/workloadIdentityPools/github-ecotono/providers/github
-          service_account: ilhasdepedra-deploy@PROJECT_ID.iam.gserviceaccount.com
+          workload_identity_provider: projects/777628949384/locations/global/workloadIdentityPools/github-ecotono/providers/github
+          service_account: ilhasdepedra-deploy@ecotono.iam.gserviceaccount.com
 
       - uses: google-github-actions/setup-gcloud@v3
 

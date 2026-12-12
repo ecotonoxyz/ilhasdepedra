@@ -19,6 +19,9 @@
 #   gcloud iam service-accounts delete ilhasdepedra-deploy@PROJECT.iam.gserviceaccount.com
 #   gcloud iam service-accounts delete anomalias-deploy@PROJECT.iam.gserviceaccount.com
 set -euo pipefail
+# never stop to ask: a question gcloud would put (which condition a new binding gets, say)
+# is a bug here, and a wrong answer to it is worse than a stop
+export CLOUDSDK_CORE_DISABLE_PROMPTS=1
 
 BUCKET=ecotono-data
 POOL=github-ecotono
@@ -93,11 +96,12 @@ for site in "${SITES[@]}"; do
     --member "principalSet://iam.googleapis.com/projects/$PROJECT_NUMBER/locations/global/workloadIdentityPools/$POOL/attribute.repository_id/$id" \
     >/dev/null
 
-  if [[ ${ubla,,} == true ]]; then
+  if [[ $(printf %s "$ubla" | tr '[:upper:]' '[:lower:]') == true ]]; then
     # Listing can't be limited to a folder: it may list the bucket (names, not contents),
     # and read, write and delete objects only under $prefix.
     retry gcloud storage buckets add-iam-policy-binding "gs://$BUCKET" \
-      --member "serviceAccount:$sa" --role roles/storage.legacyBucketReader >/dev/null
+      --member "serviceAccount:$sa" --role roles/storage.legacyBucketReader --condition=None \
+      >/dev/null
     gcloud storage buckets add-iam-policy-binding "gs://$BUCKET" \
       --member "serviceAccount:$sa" --role roles/storage.objectUser \
       --condition "title=only $prefix,expression=resource.name.startsWith(\"projects/_/buckets/$BUCKET/objects/$prefix\")" \
@@ -106,7 +110,7 @@ for site in "${SITES[@]}"; do
   else
     # Without uniform bucket-level access a permission can't be limited to a folder.
     retry gcloud storage buckets add-iam-policy-binding "gs://$BUCKET" \
-      --member "serviceAccount:$sa" --role roles/storage.objectUser >/dev/null
+      --member "serviceAccount:$sa" --role roles/storage.objectUser --condition=None >/dev/null
     scope="all of gs://$BUCKET (its fine-grained access control can't narrow that to $prefix)"
   fi
   echo "   it can write $scope"
