@@ -35,6 +35,21 @@ jobs:
       - uses: actions/checkout@v5
         with:
           persist-credentials: false
+          fetch-depth: 0      # the history, to date the files (next step)...
+          filter: blob:none   # ...without the old versions of them
+
+      - name: Date each file by its last commit
+        run: |
+          # rsync keeps each file's date in the bucket (the site serves it as Last-Modified)
+          # and rewrites it wherever the date differs. A fresh checkout dates every file
+          # now, so every deploy would touch every file, and browsers would fetch them all
+          # again. The last commit that changed a file gives it a date that only moves
+          # when the file does.
+          git -c core.quotePath=false log --format='>%ct' --name-only --no-renames -- site |
+            awk '/^>/ { t = substr($0, 2); next } NF && !($0 in seen) { seen[$0] = 1; print t "\t" $0 }' |
+            while IFS=$'\t' read -r t f; do
+              if [ -e "$f" ]; then touch -m -d "@$t" "$f"; fi
+            done
 
       - uses: google-github-actions/auth@v3
         with:
