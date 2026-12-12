@@ -80,7 +80,8 @@ Production is the `www.ecotono.xyz` Cloud Run server, which serves the
 by hand: Actions → deploy → Run workflow. It holds no key: Google Cloud trusts runs
 of this repo's `main` only (Workload Identity Federation), as a service account that
 can write only `site/ilhasdepedra` in the bucket. That was set up once, in Cloud
-Shell, by `scripts/setup_github_deploy.sh` (safe to re-run). The workflow never
+Shell, by `scripts/setup_github_deploy.sh`, which does the same for
+[ecotonoxyz/anomalias](https://github.com/ecotonoxyz/anomalias) (safe to re-run). The workflow never
 overwrites the bucket's `data/media.json`, which the page edits (see below): it only
 puts the repo's copy there when the bucket has none.
 

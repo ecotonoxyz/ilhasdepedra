@@ -4,7 +4,8 @@
 #
 # No key is stored anywhere. GitHub vouches for the run, and Google Cloud accepts that from this
 # repository's main branch only, as a service account that can write that folder of the bucket
-# (Workload Identity Federation, set up once by scripts/setup_github_deploy.sh).
+# (Workload Identity Federation, set up once, for this site and anomalias, by
+# scripts/setup_github_deploy.sh).
 name: deploy
 
 on:
@@ -38,7 +39,7 @@ jobs:
       - uses: google-github-actions/auth@v3
         with:
           # both printed by scripts/setup_github_deploy.sh
-          workload_identity_provider: projects/PROJECT_NUMBER/locations/global/workloadIdentityPools/github-ilhasdepedra/providers/github
+          workload_identity_provider: projects/PROJECT_NUMBER/locations/global/workloadIdentityPools/github-ecotono/providers/github
           service_account: ilhasdepedra-deploy@PROJECT_ID.iam.gserviceaccount.com
 
       - uses: google-github-actions/setup-gcloud@v3
@@ -56,4 +57,8 @@ jobs:
           # By checksum, since a fresh checkout dates every file today. Nothing in the
           # bucket is deleted.
           gcloud storage rsync --recursive --checksums-only site "$DEST"
-          gcloud storage cp --no-clobber "$held"/* "$DEST/data/"
+          shopt -s nullglob
+          held_files=("$held"/*)
+          if (( ${#held_files[@]} )); then
+            gcloud storage cp --no-clobber "${held_files[@]}" "$DEST/data/"
+          fi
