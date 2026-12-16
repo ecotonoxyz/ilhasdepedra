@@ -1652,5 +1652,22 @@ fetch("data/stats.json").then(function(r){return r.json()}).then(function(s){
 window.__map = map; window.__setBase = setBase; window.__openIlha = openIlha;
 })();
 </script>
+<!-- contagem de uso: totais por dia, sem identificar ninguém. atencao.js é cópia de
+     pedalhidro/atencao (client/atencao.js); mudou lá, copie e troque o ?v= -->
+<script src="atencao.js?v=f222d88e"></script>
+<script>
+if(window.Atencao) (function(){
+  function on(id){ return document.getElementById(id).classList.contains("on"); }
+  Atencao.start({
+    site:"ILHASDEPEDRA", hosts:["www.ecotono.xyz"], idle:{VIEWMEDIA:180, READZINE:180, UPLOAD:180},
+    activity:function(){
+      if(on("zineview")) return "READZINE";
+      if(on("panel") && document.getElementById("up-file")) return "UPLOAD";
+      if(on("panel") || on("lightbox")) return "VIEWMEDIA";
+      return "BROWSE";
+    }
+  });
+})();
+</script>
 </body>
 </html>
